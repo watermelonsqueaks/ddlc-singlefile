@@ -108,7 +108,7 @@
         let requestUrl = typeof input === "string" ? input :
           (input && input.url ? input.url : String(input));
         if (requestUrl === "game.zip" || requestUrl.endsWith("/game.zip")) {
-          const target = CDN + "game.zip";
+          const target = "https://raw.githubusercontent.com/watermelonsqueaks/ddlc-files/main/game.zip";
           if (input instanceof Request) {
             return nativeFetch(new Request(target, input), init);
           }
