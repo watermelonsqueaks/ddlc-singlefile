@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en-us">
 <head>
@@ -70,21 +71,29 @@
 </head>
 <body>
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-  <img id="presplash" src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/web-presplash.jpg" alt="">
+
+  <img id="presplash"
+       src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/web-presplash.jpg"
+       alt="">
+
   <div id="ContextContainer">
     <a id="ContextButton" href="#" aria-label="Game menu">≡</a><br>
     <div id="ContextMenu" style="display:none">
-      <input id="ID_SavegamesImport" accept="application/zip" onchange="onSavegamesImport(this)" style="display:none" type="file">
+      <input id="ID_SavegamesImport" accept="application/zip"
+             onchange="onSavegamesImport(this)"
+             style="display:none" type="file">
       <a href="javascript:document.getElementById('ID_SavegamesImport').click();">Import Saves</a>
       <a href="javascript:onSavegamesExport();">Export Saves</a>
       <a href="javascript:FSDownload('/log.txt', 'text/plain');">Download Log</a>
       <a href="https://www.renpy.org/" target="_blank" rel="noopener">Powered by Ren'Py</a>
     </div>
   </div>
+
   <div id="statusDiv" class="hidden">
     <div id="statusTextDiv"></div>
     <progress id="statusProgress" max="100" value="0"></progress>
   </div>
+
   <div id="inputDiv" class="hidden">
     <form id="inputForm">
       <div id="inputPrompt"></div>
@@ -92,35 +101,108 @@
     </form>
   </div>
 
-  <!-- Point Ren'Py's engine/data downloads at the separate game-files repository. -->
+  <!-- Configure engine and game-file locations. -->
   <script>
     (function () {
-      const CDN = "https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/";
+      const CDN =
+        "https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/";
+
+      const RAW_GAME =
+        "https://raw.githubusercontent.com/watermelonsqueaks/ddlc-files/main/game/";
+
+      // Tell Ren'Py where to find its engine files.
       window.Module = window.Module || {};
+
       window.Module.locateFile = function (path) {
         return CDN + String(path).replace(/^\.\//, "");
       };
 
-      // renpy-pre.js fetches game.zip with a relative URL. Redirect that one
-      // required download to the game-files repository on jsDelivr.
+      // Convert Ren'Py game asset paths into GitHub raw URLs.
+      function redirectGameAsset(url) {
+        const original = String(url);
+
+        // Do not redirect unrelated external URLs.
+        if (/^(https?:|blob:|data:)/i.test(original)) {
+          return null;
+        }
+
+        let path = original.split("?")[0].split("#")[0];
+
+        // Handle paths that already include /game/.
+        if (path.startsWith("/game/")) {
+          path = path.slice("/game/".length);
+        } else if (path.startsWith("game/")) {
+          path = path.slice("game/".length);
+        } else {
+          // Handle Ren'Py paths such as images/bg/splash.png.
+          const assetFolders =
+            /^(images|audio|fonts|gui|tl|videos|music|sound|voice|screens|cache)\//;
+
+          if (path.startsWith("/")) {
+            path = path.slice(1);
+          }
+
+          if (!assetFolders.test(path)) {
+            return null;
+          }
+        }
+
+        return RAW_GAME + path;
+      }
+
+      // Redirect game.zip to GitHub Raw.
       const nativeFetch = window.fetch.bind(window);
+
       window.fetch = function (input, init) {
-        let requestUrl = typeof input === "string" ? input :
-          (input && input.url ? input.url : String(input));
-        if (requestUrl === "game.zip" || requestUrl.endsWith("/game.zip")) {
-          const target = "https://raw.githubusercontent.com/watermelonsqueaks/ddlc-files/main/game.zip";
+        const requestUrl =
+          typeof input === "string"
+            ? input
+            : (input && input.url ? input.url : String(input));
+
+        if (
+          requestUrl === "game.zip" ||
+          requestUrl.endsWith("/game.zip")
+        ) {
+          const target =
+            "https://raw.githubusercontent.com/watermelonsqueaks/ddlc-files/main/game.zip";
+
           if (input instanceof Request) {
             return nativeFetch(new Request(target, input), init);
           }
+
           return nativeFetch(target, init);
         }
+
+        const redirected = redirectGameAsset(requestUrl);
+
+        if (redirected) {
+          if (input instanceof Request) {
+            return nativeFetch(new Request(redirected, input), init);
+          }
+
+          return nativeFetch(redirected, init);
+        }
+
         return nativeFetch(input, init);
+      };
+
+      // Ren'Py may use XMLHttpRequest instead of fetch for game assets.
+      const nativeXHROpen = XMLHttpRequest.prototype.open;
+
+      XMLHttpRequest.prototype.open = function (method, url, ...args) {
+        const redirected = redirectGameAsset(url);
+
+        return nativeXHROpen.call(
+          this,
+          method,
+          redirected || url,
+          ...args
+        );
       };
     })();
   </script>
 
-  <!-- Service worker intentionally disabled: it would be scoped to the single-file
-       hosting site, while all game assets are served from the jsDelivr repository. -->
+  <!-- Service worker intentionally disabled. -->
   <script src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/renpy-pre.js"></script>
   <script async src="https://cdn.jsdelivr.net/gh/watermelonsqueaks/ddlc-files@main/renpy.js"></script>
 </body>
