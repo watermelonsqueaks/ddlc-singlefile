@@ -187,19 +187,31 @@
       };
 
       // Ren'Py may use XMLHttpRequest instead of fetch for game assets.
-      const nativeXHROpen = XMLHttpRequest.prototype.open;
+      
+// Ren'Py may use XMLHttpRequest instead of fetch for game assets.
+const nativeXHROpen = XMLHttpRequest.prototype.open;
 
-      XMLHttpRequest.prototype.open = function (method, url, ...args) {
-        const redirected = redirectGameAsset(url);
+XMLHttpRequest.prototype.open = function (method, url, ...args) {
+  const original = String(url);
 
-        return nativeXHROpen.call(
-          this,
-          method,
-          redirected || url,
-          ...args
-        );
-      };
-    })();
+  let redirected = null;
+
+  // Send game.zip directly to GitHub Raw.
+  if (/(^|\/)game\.zip(?:[?#]|$)/i.test(original)) {
+    redirected =
+      "https://raw.githubusercontent.com/watermelonsqueaks/ddlc-files/main/game.zip";
+  } else {
+    redirected = redirectGameAsset(original);
+  }
+
+  return nativeXHROpen.call(
+    this,
+    method,
+    redirected || url,
+    ...args
+  );
+};
+  })();
   </script>
 
   <!-- Service worker intentionally disabled. -->
